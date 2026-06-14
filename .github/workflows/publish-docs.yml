@@ -1,0 +1,50 @@
+name: Publish resume docs
+
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install markdown builder
+        run: python -m pip install markdown
+      - name: Generate HTML docs
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import markdown
+
+          files = [
+              'README.md',
+              'profile.md',
+              'skills.md',
+              'projects/README.md',
+              'samples/platform_strategy.md',
+              'samples/ci_cd_pipeline_example.md',
+              'resume.md'
+          ]
+          out_dir = Path('docs')
+          out_dir.mkdir(exist_ok=True)
+          for path in files:
+              src = Path(path)
+              if not src.exists():
+                  continue
+              html = markdown.markdown(src.read_text(encoding='utf-8'))
+              dest = out_dir / f'{src.stem}.html'
+              dest.write_text(f'<html><body>{html}</body></html>', encoding='utf-8')
+          # Add an index page linking to generated files
+          links = '\n'.join(f"<li><a href='{Path(p).stem}.html'>{Path(p).stem}</a></li>" for p in files if Path(p).exists())
+          out_dir.joinpath('index.html').write_text(f'<html><body><h1>Resume Docs</h1><ul>{links}</ul></body></html>', encoding='utf-8')
+          PY
+      - name: Deploy to GitHub Pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: docs
